@@ -24,6 +24,7 @@ import {
 } from "./utils/scroll-effects";
 
 import "./scroll-effects.scss";
+import "./bg-parallax";
 
 const REVEALED_CLASS = "is-ml-revealed";
 

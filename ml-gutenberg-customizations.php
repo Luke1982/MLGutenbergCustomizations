@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MajorLabel Gutenberg Customizations
  * Description: Custom margin and padding controls for mobile screens in the Gutenberg editor.
- * Version: 1.19.0
+ * Version: 1.20.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: ml-gutenberg-customizations
@@ -58,6 +58,11 @@ class ML_Gutenberg_Customizations {
 		add_filter( 'render_block', array( $this, 'apply_scroll_animation' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_scroll_animation_assets' ) );
 		add_action( 'wp_head', array( $this, 'print_scroll_ready_class' ), 1 );
+
+		// Background parallax, on every block with a background image. The
+		// script and styles ship with the scroll effects above.
+		add_filter( 'register_block_type_args', array( $this, 'register_bg_parallax_attribute' ) );
+		add_filter( 'render_block', array( $this, 'apply_bg_parallax' ), 10, 2 );
 
 		// Cycling text, paragraphs only.
 		add_filter( 'register_block_type_args', array( $this, 'register_typewriter_attribute' ), 10, 2 );
@@ -1300,6 +1305,67 @@ class ML_Gutenberg_Customizations {
 			$decl           = implode( ';', $declarations );
 			$processor->set_attribute( 'style', $existing_style ? rtrim( $existing_style, ';' ) . ';' . $decl : $decl );
 		}
+
+		return $processor->get_updated_html();
+	}
+
+	/**
+	 * Register the background parallax attribute server-side on every block.
+	 *
+	 * @param array $args Block type registration arguments.
+	 * @return array Arguments with the attribute added.
+	 */
+	public function register_bg_parallax_attribute( array $args ): array {
+		$args['attributes'] = is_array( $args['attributes'] ?? null ) ? $args['attributes'] : array();
+
+		$args['attributes']['mlBgParallax'] = array( 'type' => 'object' );
+
+		return $args;
+	}
+
+	/**
+	 * Sanitize the mlBgParallax attribute.
+	 *
+	 * Mirrors normalizeBgParallax() in src/utils/bg-parallax.js.
+	 *
+	 * @param array $raw Stored attribute.
+	 * @return array Settings for the frontend engine.
+	 */
+	private function normalize_bg_parallax( array $raw ): array {
+		return array(
+			'enabled' => ! empty( $raw['enabled'] ),
+			'speed'   => $this->clamp_number( $raw['speed'] ?? null, 0.1, 0.9, 0.4 ),
+		);
+	}
+
+	/**
+	 * Mark a block whose background image should scroll with parallax.
+	 *
+	 * Only blocks with an image in their own Background settings qualify.
+	 * The frontend engine does the rest; without JavaScript the background
+	 * simply stays put.
+	 *
+	 * @param string $block_content Rendered block HTML.
+	 * @param array  $block         Parsed block.
+	 * @return string Block HTML with the data attribute and class.
+	 */
+	public function apply_bg_parallax( string $block_content, array $block ): string {
+		$attrs = $block['attrs'] ?? array();
+		$raw   = is_array( $attrs['mlBgParallax'] ?? null ) ? $attrs['mlBgParallax'] : array();
+
+		if ( empty( $raw['enabled'] ) || empty( $attrs['style']['background']['backgroundImage']['url'] ) || '' === trim( $block_content ) ) {
+			return $block_content;
+		}
+
+		$processor = new WP_HTML_Tag_Processor( $block_content );
+
+		if ( ! $processor->next_tag() ) {
+			return $block_content;
+		}
+
+		$processor->set_attribute( 'data-ml-bg-parallax', wp_json_encode( $this->normalize_bg_parallax( $raw ) ) );
+		$existing_class = $processor->get_attribute( 'class' ) ?? '';
+		$processor->set_attribute( 'class', trim( $existing_class . ' ml-bg-parallax' ) );
 
 		return $processor->get_updated_html();
 	}

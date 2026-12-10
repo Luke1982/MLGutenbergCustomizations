@@ -35,6 +35,7 @@ import FiltersPanel from "./components/FiltersPanel";
 import PositionPanel from "./components/PositionPanel";
 import TextGradientPanel from "./components/TextGradientPanel";
 import AnimationPanel from "./components/AnimationPanel";
+import BackgroundParallaxPanel from "./components/BackgroundParallaxPanel";
 import {
   getMobileSpacingClasses,
   getCustomMarginCSS,
@@ -1227,3 +1228,59 @@ registerBlockType("ml/term-image", {
   },
   save: () => null,
 });
+
+/**
+ * Background parallax, for every block with background image support.
+ */
+const supportsBackgroundImage = (settings) =>
+  Boolean(settings?.supports?.background?.backgroundImage);
+
+addFilter(
+  "blocks.registerBlockType",
+  "ml-gutenberg-customizations/bg-parallax-attribute",
+  (settings) => {
+    if (!supportsBackgroundImage(settings)) {
+      return settings;
+    }
+
+    return {
+      ...settings,
+      attributes: {
+        ...settings.attributes,
+        mlBgParallax: {
+          type: "object",
+        },
+      },
+    };
+  },
+);
+
+const withBackgroundParallaxControls = createHigherOrderComponent(
+  (BlockEdit) => {
+    return (props) => {
+      if (
+        !props.isSelected ||
+        !supportsBackgroundImage(getBlockType(props.name))
+      ) {
+        return <BlockEdit {...props} />;
+      }
+
+      return (
+        <>
+          <BlockEdit {...props} />
+          <BackgroundParallaxPanel
+            attributes={props.attributes}
+            setAttributes={props.setAttributes}
+          />
+        </>
+      );
+    };
+  },
+  "withBackgroundParallaxControls",
+);
+
+addFilter(
+  "editor.BlockEdit",
+  "ml-gutenberg-customizations/bg-parallax-controls",
+  withBackgroundParallaxControls,
+);

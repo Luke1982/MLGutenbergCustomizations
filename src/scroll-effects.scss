@@ -33,3 +33,32 @@
         }
     }
 }
+
+// Background parallax.
+//
+// The engine (bg-parallax.js) copies the block's background into these
+// variables and adds .is-ml-bg-parallax. The block then drops its own image
+// and a ::before layer paints it behind the content, moved down by
+// --ml-bg-parallax-y. The clip-path trims what slides past the bottom edge,
+// so content overflowing the block is never clipped.
+
+.is-ml-bg-parallax {
+    background-image: none !important;
+    isolation: isolate;
+
+    &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-image: var(--ml-bg-parallax-image);
+        background-size: var(--ml-bg-parallax-size);
+        background-position: var(--ml-bg-parallax-position);
+        background-repeat: var(--ml-bg-parallax-repeat);
+        border-radius: inherit;
+        transform: translate3d(0, var(--ml-bg-parallax-y, 0px), 0);
+        clip-path: inset(0 0 var(--ml-bg-parallax-y, 0px) 0);
+        pointer-events: none;
+        will-change: transform;
+    }
+}
